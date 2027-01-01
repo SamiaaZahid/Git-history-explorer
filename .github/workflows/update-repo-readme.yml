@@ -1,0 +1,55 @@
+name: Update Repo README Structure
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "*/package.json"
+      - "*/*/package.json"
+      - "requirements.txt"
+      - "pubspec.yaml"
+      - "scripts/update_repo_readme.py"
+    paths-ignore:
+      - "README.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-repo-readme-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update-structure:
+    name: Update Tech Stack & Project Structure
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run structure updater
+        run: python scripts/update_repo_readme.py
+
+      - name: Commit and push if changed
+        run: |
+          if git diff --quiet -- README.md; then
+            echo "No README.md changes needed."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "chore: auto-update README structure [skip ci]"
+          git push
