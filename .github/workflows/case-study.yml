@@ -1,0 +1,67 @@
+name: Generate Case Study
+
+on:
+  push:
+    tags:
+      - "v1.0*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag label for the draft"
+        required: false
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+  issues: read
+
+jobs:
+  case-study:
+    name: Draft docs/case-study.md
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate case study draft
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python scripts/generate_case_study.py
+
+      - name: Upload draft artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: case-study-draft
+          path: docs/case-study.md
+          retention-days: 30
+
+      - name: Commit draft to main if changed
+        run: |
+          cp docs/case-study.md /tmp/case-study.md
+          git fetch origin main
+          git checkout main
+          mkdir -p docs
+          cp /tmp/case-study.md docs/case-study.md
+
+          if git diff --quiet -- docs/case-study.md && [ -n "$(git ls-files docs/case-study.md)" ]; then
+            echo "docs/case-study.md is unchanged."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/case-study.md
+          git commit -m "docs: draft case study for ${{ github.event.inputs.tag || github.ref_name }} [skip ci]"
+          git push origin main
