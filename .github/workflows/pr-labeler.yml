@@ -1,0 +1,74 @@
+name: PR Labeler
+
+# Metadata-only: never checks out or executes untrusted fork code.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-labeler-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    name: Apply area and size labels
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Apply area labels from changed paths
+        uses: actions/labeler@v5
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          configuration-path: .github/labeler.yml
+
+      - name: Apply PR size label
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const pull_number = context.payload.pull_request.number;
+
+            const { data: pr } = await github.rest.pulls.get({
+              owner,
+              repo,
+              pull_number,
+            });
+
+            const totalChanges = (pr.additions || 0) + (pr.deletions || 0);
+            let targetLabel = "size/L";
+            if (totalChanges <= 50) {
+              targetLabel = "size/S";
+            } else if (totalChanges <= 250) {
+              targetLabel = "size/M";
+            }
+
+            const sizeLabels = ["size/S", "size/M", "size/L"];
+            const existing = (pr.labels || []).map((l) => l.name);
+            const toRemove = existing.filter(
+              (name) => sizeLabels.includes(name) && name !== targetLabel
+            );
+
+            for (const name of toRemove) {
+              await github.rest.issues.removeLabel({
+                owner,
+                repo,
+                issue_number: pull_number,
+                name,
+              });
+            }
+
+            if (!existing.includes(targetLabel)) {
+              await github.rest.issues.addLabels({
+                owner,
+                repo,
+                issue_number: pull_number,
+                labels: [targetLabel],
+              });
+            }
+
+            core.info(`Total changes: ${totalChanges} -> ${targetLabel}`);

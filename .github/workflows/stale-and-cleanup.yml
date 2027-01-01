@@ -1,0 +1,75 @@
+name: Stale Issues & Branch Cleanup
+
+on:
+  pull_request:
+    types: [closed]
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  delete-merged-branch:
+    name: Delete merged PR branch
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+
+    steps:
+      - name: Delete head branch
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const ref = `heads/${context.payload.pull_request.head.ref}`;
+            try {
+              await github.rest.git.deleteRef({ owner, repo, ref });
+              core.info(`Deleted merged branch: ${ref}`);
+            } catch (error) {
+              if (error.status === 422) {
+                core.info(`Branch already deleted: ${ref}`);
+                return;
+              }
+              throw error;
+            }
+
+  stale:
+    name: Mark and close stale issues/PRs
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+      pull-requests: write
+
+    steps:
+      - name: Manage stale issues and pull requests
+        uses: actions/stale@v9
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          days-before-stale: 30
+          days-before-close: 7
+          exempt-issue-labels: "pinned,keep-open"
+          exempt-pr-labels: "pinned,keep-open"
+          stale-issue-message: >-
+            This issue has had no activity for 30 days and has been marked stale.
+            It will be closed in 7 days unless updated or labeled `pinned` / `keep-open`.
+          stale-pr-message: >-
+            This pull request has had no activity for 30 days and has been marked stale.
+            It will be closed in 7 days unless updated or labeled `pinned` / `keep-open`.
+          close-issue-message: >-
+            Closing this issue after 7 days of inactivity while marked stale.
+            Feel free to reopen if it is still relevant.
+          close-pr-message: >-
+            Closing this pull request after 7 days of inactivity while marked stale.
+            Feel free to reopen if you plan to continue working on it.
+          stale-issue-label: "stale"
+          stale-pr-label: "stale"
+          operations-per-run: 30

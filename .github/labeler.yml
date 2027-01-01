@@ -1,0 +1,59 @@
+# PR path-based label rules for actions/labeler@v5
+# Matches Git-history-explorer's monorepo layout plus common repo paths.
+
+area/python:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "**/*.py"
+          - "requirements*.txt"
+          - "pyproject.toml"
+          - "Pipfile*"
+          - "poetry.lock"
+
+area/frontend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "apps/web/**"
+          - "frontend/**"
+          - "src/components/**"
+          - "**/*.tsx"
+          - "**/*.jsx"
+          - "**/*.css"
+          - "**/*.html"
+          - "vite.config.*"
+
+area/backend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "apps/server/**"
+          - "backend/**"
+          - "server/**"
+          - "api/**"
+          - "server.js"
+          - "packages/shared/**"
+
+area/flutter:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "pubspec.yaml"
+          - "pubspec.lock"
+          - "lib/**/*.dart"
+          - "test/**/*.dart"
+          - "android/**"
+          - "ios/**"
+
+area/docs:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "**/*.md"
+          - "docs/**"
+          - "LICENSE*"
+
+area/ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/**"
+          - "Dockerfile*"
+          - ".dockerignore"
+          - "docker-compose*.yml"
+          - "railway.json"
